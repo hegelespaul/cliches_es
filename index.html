@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Clichés</title>
+
+  <link rel="icon" type="image/x-icon"
+    href="https://as2.ftcdn.net/jpg/09/03/75/01/1000_F_903750140_4JHSkSNNzvporsJaTx5o6L47ZzuTuv2C.jpg">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: #000;
+      font-family: 'Courier New', monospace;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, .3);
+      font-size: .55rem;
+      letter-spacing: .3em;
+      pointer-events: none;
+      background: #000;
+      transition: opacity 1.4s;
+    }
+
+    #screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #screen.ready {
+      pointer-events: all;
+      cursor: pointer;
+    }
+
+    #screen-title {
+      font-size: 2rem;
+      letter-spacing: .8em;
+      font-weight: 100;
+      color: #fff;
+      margin-bottom: 50px;
+      opacity: 0;
+      transition: opacity 1.4s;
+      text-shadow: 0 0 60px rgba(255, 255, 255, .2);
+    }
+
+    #screen.ready #screen-title {
+      opacity: 1;
+    }
+
+    #load-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 50px;
+    }
+
+    #load-status {
+      font-size: .6rem;
+      letter-spacing: .3em;
+      color: rgba(255, 255, 255, .45);
+    }
+
+    #load-bar-wrap {
+      width: 260px;
+      height: 1px;
+      background: rgba(255, 255, 255, .07);
+    }
+
+    #load-bar {
+      height: 1px;
+      background: rgba(255, 255, 255, .45);
+      width: 0%;
+      transition: width .25s;
+      box-shadow: 0 0 8px rgba(255, 255, 255, .3);
+    }
+
+    #load-current {
+      font-size: .42rem;
+      letter-spacing: .15em;
+      color: rgba(255, 255, 255, .2);
+      max-width: 380px;
+      text-align: center;
+      line-height: 2;
+      min-height: 2.8em;
+    }
+
+    #screen-hint {
+      opacity: 0;
+      transition: opacity 1.4s 0.5s;
+      color: rgba(255, 255, 255, 0.426);
+      letter-spacing: .25em;
+      font-size: 1rem;
+    }
+
+    #screen.ready #screen-hint {
+      opacity: 1;
+    }
+
+    #label {
+      position: fixed;
+      top: 75%;
+      left: 50%;
+      transform: translate(-50%, calc(-50%));
+      text-align: center;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity .8s;
+      white-space: nowrap;
+      visibility: hidden;
+    }
+
+    #label.entered {
+      visibility: visible;
+    }
+
+    #label.show {
+      opacity: 1;
+    }
+
+    #label .artist {
+      font-size: 1.4rem;
+      letter-spacing: .4em;
+      color: #fff;
+      margin-bottom: 12px;
+      font-weight: 300;
+      text-shadow: 0 0 30px rgba(255, 255, 255, .5);
+    }
+
+    #label .title {
+      font-size: .75rem;
+      color: #fff;
+      letter-spacing: .22em;
+      text-shadow: 0 0 20px rgba(255, 255, 255, .4);
+    }
+
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.55) 75%, rgba(0, 0, 0, 0.92) 100%);
+    }
+
+    /* F prompt — videogame-style action indicator */
+    #f-prompt {
+      position: fixed;
+      bottom: 17%;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity .4s;
+      visibility: hidden;
+    }
+
+    #f-prompt.entered {
+      visibility: visible;
+    }
+
+    #f-prompt.show {
+      opacity: 1;
+    }
+
+    #f-prompt .key {
+      width: 26px;
+      height: 26px;
+      border: 1px solid rgba(255, 255, 255, .5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      color: rgba(255, 255, 255, .8);
+      letter-spacing: .05em;
+      background: rgba(255, 255, 255, .08);
+    }
+
+    #f-prompt .action {
+      font-size: 1rem;
+      color: rgba(255, 255, 255, .5);
+      letter-spacing: .2em;
+    }
+
+    /* floating quote labels — injected by JS */
+    .q-label {
+      position: fixed;
+      pointer-events: none;
+      z-index: 15;
+      text-align: left;
+      transform: translate(-50%, -50%);
+      transition: opacity 1.5s;
+      width: 400px;
+      white-space: normal;
+    }
+
+    .q-label .q-text {
+      font-size: 18px;
+      color: rgba(255, 255, 255, .9);
+      letter-spacing: .06em;
+      font-style: italic;
+      font-family: Georgia, serif;
+      text-shadow: 0 0 30px rgba(255, 255, 255, .4), 0 0 80px rgba(255, 255, 255, .15);
+      line-height: 1.7;
+    }
+
+    .q-label .q-attr {
+      font-size: 11px;
+      color: rgba(255, 255, 255, .4);
+      letter-spacing: .18em;
+      margin-top: 10px;
+      font-style: normal;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="vignette"></div>
+  <div id="screen">
+    <div id="screen-title">C L I C H É S</div>
+    <div id="load-panel">
+      <div id="load-status">INICIALIZANDO</div>
+      <div id="load-bar-wrap">
+        <div id="load-bar"></div>
+      </div>
+      <div id="load-current"></div>
+    </div>
+    <div id="screen-hint">WASD · RATÓN · Q/E · SHIFT · F — DISOLVER</div>
+  </div>
+  <div id="label">
+    <div class="artist" id="l-artist"></div>
+    <div class="title" id="l-title"></div>
+  </div>
+  <div id="f-prompt">
+    <div class="key">F</div>
+    <div class="action">DISOLVER</div>
+  </div>
+
+  <script src="quotes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script>
+    "use strict";
+
+    const CFG = {
+      N: 500,
+      SPREAD: 5000,
+      SPREAD_Y: 2500,
+      IMG_SIZE: 150,
+      FOG: 0.0008,
+      GLOW_OPACITY: 0.22,
+      LINE_OPACITY: 0.5,
+      // how close + how centered the image must be for F to activate
+      DISSOLVE_DIST: 400,   // max world distance
+      DISSOLVE_CONE: 0.6,   // dot product threshold (1=dead center, 0=90deg) — 0.6 ≈ 53deg half-angle
+    };
+
+    const screenEl = document.getElementById('screen');
+    const labelEl = document.getElementById('label');
+    const fPromptEl = document.getElementById('f-prompt');
+    const loadStatus = document.getElementById('load-status');
+    const loadBar = document.getElementById('load-bar');
+    const loadCurrent = document.getElementById('load-current');
+    function setLoading(s, p, c) { loadStatus.textContent = s; loadBar.style.width = p + '%'; loadCurrent.textContent = c || ''; }
+
+    /* ══ RENDERER ══ */
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setClearColor(0x000000);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x000000, CFG.FOG);
+    const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.5, 20000);
+    camera.position.set(0, 0, 1200);
+    camera.lookAt(0, 0, 0);
+    window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+    /* ══ GLOW TEXTURE ══ */
+    const glowTex = (() => {
+      const S = 256, cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const ctx = cv.getContext('2d'), cx = S / 2;
+      const g = ctx.createRadialGradient(cx, cx, 0, cx, cx, cx);
+      g.addColorStop(0, 'rgba(255,245,220,0.7)');
+      g.addColorStop(0.3, 'rgba(255,225,180,0.3)');
+      g.addColorStop(0.7, 'rgba(200,180,255,0.08)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+      const t = new THREE.CanvasTexture(cv); t.minFilter = THREE.LinearFilter; return t;
+    })();
+
+    /* ══ POLAROID TEXTURE ══ */
+    function makePolaroidTexture(imgTex, aspect) {
+      const W = 512, H = Math.round(512 / aspect);
+      const B = Math.round(W * 0.12), BT = Math.round(W * 0.26);
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H + BT;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#f0e8d0'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const grd = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.width * 0.3, cv.width / 2, cv.height / 2, cv.width * 0.8);
+      grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.15)');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, cv.width, cv.height);
+      const c = document.createElement('canvas');
+      c.width = W - B * 2; c.height = H;
+      c.getContext('2d').drawImage(imgTex.image, 0, 0, c.width, c.height);
+      ctx.drawImage(c, B, B);
+      const t = new THREE.CanvasTexture(cv); t.minFilter = THREE.LinearFilter; return t;
+    }
+
+    /* ══ SCULPTURE GROUP ══ */
+    const group = new THREE.Group();
+    scene.add(group);
+
+    function makePositions(n) {
+      const pos = [];
+      for (let i = 0; i < n; i++) pos.push({
+        x: (Math.random() - 0.5) * CFG.SPREAD * 2,
+        y: (Math.random() - 0.5) * CFG.SPREAD_Y * 2,
+        z: (Math.random() - 0.5) * CFG.SPREAD * 2,
+      });
+      return pos;
+    }
+
+    function buildLine(positions) {
+      const n = positions.length;
+      const verts = new Float32Array(n * 3);
+      const colors = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        verts[i * 3] = positions[i].x; verts[i * 3 + 1] = positions[i].y; verts[i * 3 + 2] = positions[i].z;
+        colors[i * 3] = Math.random(); colors[i * 3 + 1] = Math.random(); colors[i * 3 + 2] = Math.random();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: CFG.LINE_OPACITY, depthWrite: false, depthTest: false });
+      group.add(new THREE.Line(geo, mat));
+    }
+
+    /* ══ BILLBOARDS ══ */
+    const billboards = [];
+
+    function addBillboard(pos, imgTex, aspect, rec) {
+      const tex = makePolaroidTexture(imgTex, aspect);
+      const W = CFG.IMG_SIZE * aspect;
+      const H = CFG.IMG_SIZE;
+      const tilt = (Math.random() - 0.5) * 0.15;
+
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      mesh.scale.set(W, H, 1);
+      mesh.renderOrder = 2;
+
+      const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: CFG.GLOW_OPACITY, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat);
+      glowMesh.scale.set(W * 3.5, H * 3.5, 1);
+      glowMesh.renderOrder = 1;
+
+      const pivot = new THREE.Group();
+      pivot.position.set(pos.x, pos.y, pos.z);
+      mesh.rotation.z = tilt;
+      glowMesh.rotation.z = tilt;
+      pivot.add(mesh);
+      pivot.add(glowMesh);
+      group.add(pivot);
+
+      const raw = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      const sep = raw.lastIndexOf(' — ');
+      const text = sep > -1 ? raw.slice(0, sep) : raw;
+      const attr = sep > -1 ? raw.slice(sep + 3) : '';
+
+      const bb = {
+        pivot, mesh, mat, glowMesh, glowMat, rec,
+        base: { x: pos.x, y: pos.y, z: pos.z },
+        floatSpeed: 0.0003 + Math.random() * 0.0004,
+        floatAmp: 8 + Math.random() * 14,
+        floatOffset: Math.random() * Math.PI * 2,
+        floatAxis: new THREE.Vector3((Math.random() - .5), (Math.random() - .5), (Math.random() - .5)).normalize(),
+        dissolved: false,
+        dissolveAlpha: 1.0,
+        quote: { text, attr },
+        qEl: null,
+      };
+      billboards.push(bb);
+      return bb;
+    }
+
+    /* ══ FACING CHECK ══
+       Returns the billboard that is:
+       - not dissolved
+       - within DISSOLVE_DIST world units
+       - within DISSOLVE_CONE dot product (camera is looking at it)
+       Returns null if none qualifies. */
+    const _camDir = new THREE.Vector3();
+    const _toImg = new THREE.Vector3();
+
+    function getFacingBillboard() {
+      camera.getWorldPosition(_cw);
+      camera.getWorldDirection(_camDir);  // unit vector camera is looking
+
+      let best = null, bestScore = -Infinity;
+
+      for (const bb of billboards) {
+        if (bb.dissolved) continue;
+        bb.pivot.getWorldPosition(_wp);
+
+        const dist = _cw.distanceTo(_wp);
+        if (dist > CFG.DISSOLVE_DIST) continue;
+
+        // direction from camera to image
+        _toImg.subVectors(_wp, _cw).normalize();
+        const dot = _camDir.dot(_toImg);  // 1=directly ahead, 0=90deg
+
+        if (dot < CFG.DISSOLVE_CONE) continue;  // not in cone
+
+        // score: closer + more centered = better
+        const score = dot - dist / CFG.DISSOLVE_DIST;
+        if (score > bestScore) { bestScore = score; best = bb; }
+      }
+      return best;
+    }
+
+    /* ══ DISSOLVE ══ */
+    const _proj = new THREE.Vector3();
+
+    function dissolveNearest() {
+      const bb = getFacingBillboard();
+      if (!bb) return;
+      bb.dissolved = true;
+      playDissolveSound();
+
+      const el = document.createElement('div');
+      el.className = 'q-label';
+      el.style.opacity = '0';
+      el.innerHTML = `
+    <div class="q-text">${bb.quote.text}</div>
+    ${bb.quote.attr ? `<div class="q-attr">— ${bb.quote.attr}</div>` : ''}
+  `;
+      document.body.appendChild(el);
+      bb.qEl = el;
+      setTimeout(() => el.style.opacity = '1', 200);
+    }
+
+    /* ══ IMAGE LOADING ══ */
+    const placeholder = (() => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 4;
+      cv.getContext('2d').fillStyle = '#ddd8c4'; cv.getContext('2d').fillRect(0, 0, 4, 4);
+      const t = new THREE.CanvasTexture(cv); t.minFilter = THREE.LinearFilter; return t;
+    })();
+
+    function loadImages(rows, positions) {
+      return new Promise(async resolve => {
+        const n = rows.length;
+        for (let i = 0; i < n; i++) {
+          const rec = rows[i], pos = positions[i];
+          const pct = 18 + Math.round((i / n) * 80);
+          setLoading(`CARGANDO  ${i + 1} / ${n}`, pct, `${rec.artist}  ·  ${rec.title}`);
+          const proxyUrl = `/img?url=${encodeURIComponent(rec.url)}`;
+          let loaded = false, delay = 0;
+          for (let attempt = 0; attempt < 5 && !loaded; attempt++) {
+            if (delay > 0) { setLoading(`CARGANDO  ${i + 1} / ${n}  (reintentando ${attempt})`, pct, `${rec.artist}  ·  ${rec.title}`); await new Promise(r => setTimeout(r, delay)); }
+            loaded = await new Promise(res => {
+              const img = new Image(); img.crossOrigin = 'anonymous';
+              img.onload = () => {
+                const cv = document.createElement('canvas');
+                cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+                cv.getContext('2d').drawImage(img, 0, 0);
+                const tex = new THREE.CanvasTexture(cv);
+                tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+                const aspect = img.naturalWidth / Math.max(img.naturalHeight, 1);
+                addBillboard(pos, tex, aspect, rec);
+                res(true);
+              };
+              img.onerror = () => res(false);
+              img.src = proxyUrl + `&t=${Date.now()}`;
+            });
+            delay = loaded ? 0 : (attempt + 1) * 2000;
+          }
+          if (!loaded) addBillboard(pos, placeholder, 1, rec);
+        }
+        resolve();
+      });
+    }
+
+    /* ══ BOOT ══ */
+    async function boot() {
+      setLoading('WAITING FOR SERVER', 5, '');
+      while (true) {
+        try { const s = await fetch('/status').then(r => r.json()); if (s.ready) { setLoading('SERVER READY', 10, `${s.total.toLocaleString()} images indexed`); break; } setLoading('INDEXING CSV', 8, 'reading dataset…'); } catch (e) { }
+        await new Promise(r => setTimeout(r, 800));
+      }
+      setLoading('SELECTING IMAGES', 12, 'choosing 500 random works…');
+      let rows;
+      try { rows = await fetch(`/random-images?n=${CFG.N}`).then(r => r.json()); setLoading('IMAGES SELECTED', 15, `${rows.length} works selected`); }
+      catch (e) { setLoading('ERROR', 0, e.message); return; }
+      setLoading('BUILDING SCULPTURE', 18, 'computing positions…');
+      const positions = makePositions(rows.length);
+      buildLine(positions);
+      await loadImages(rows, positions);
+      setLoading('', 100, '');
+      screenEl.classList.add('ready');
+      allLoaded = true;
+    }
+
+    screenEl.addEventListener('click', () => {
+      screenEl.classList.add('hidden');
+      renderer.domElement.requestPointerLock();
+      document.documentElement.requestFullscreen().catch(() => { });
+      document.getElementById('label').classList.add('entered');
+      fPromptEl.classList.add('entered');
+      initSound();
+    });
+
+    /* ══ SOUND ══ */
+    let soundReady = false;
+    let moveDrone = null;
+    let trashBuffer = null;
+
+    async function initSound() {
+      if (soundReady) return;
+      soundReady = true;
+      await Tone.start();
+
+      const bgAudio = new Audio('https://hepedroza.com/background.mp3');
+      bgAudio.loop = true;
+      bgAudio.volume = 0;
+      bgAudio.play().catch(() => { });
+      let vol = 0;
+      const fadeIn = setInterval(() => {
+        vol = Math.min(0.45, vol + 0.45 / 80);
+        bgAudio.volume = vol;
+        if (vol >= 0.45) clearInterval(fadeIn);
+      }, 50);
+
+      const noise = new Tone.Noise('brown').start();
+      const filter = new Tone.Filter({ frequency: 60, type: 'lowpass', rolloff: -48 });
+      const gain = new Tone.Gain(0);
+      noise.connect(filter); filter.connect(gain); gain.toDestination();
+      moveDrone = { filter, gain };
+
+      const keyBuffers = [];
+      await Promise.all(
+        Array.from({ length: 9 }, (_, i) => i + 1).map(async n => {
+          try {
+            const res = await fetch(`key${n}.mp3`);
+            if (!res.ok) return;
+            const arr = await res.arrayBuffer();
+            const buf = await Tone.context.rawContext.decodeAudioData(arr);
+            keyBuffers.push(buf);
+            console.log(`key${n}.mp3 loaded`);
+          } catch (e) { console.warn(`key${n}.mp3 not found`); }
+        })
+      );
+      trashBuffer = keyBuffers;
+    }
+
+    function playDissolveSound() {
+      if (!trashBuffer || !trashBuffer.length) return;
+      const buf = trashBuffer[Math.floor(Math.random() * trashBuffer.length)];
+      const src = Tone.context.rawContext.createBufferSource();
+      src.buffer = buf;
+      const g = Tone.context.rawContext.createGain();
+      g.gain.value = 0.35;
+      src.connect(g);
+      g.connect(Tone.context.rawContext.destination);
+      src.start();
+    }
+
+    function updateMovementSound(isMoving, isSprinting) {
+      if (!moveDrone) return;
+      const targetGain = isMoving ? (isSprinting ? 0.03 : 0.012) : 0;
+      const targetFilter = isSprinting ? 200 : 55;
+      moveDrone.gain.gain.rampTo(targetGain, 0.5);
+      moveDrone.filter.frequency.rampTo(targetFilter, 0.5);
+    }
+
+    /* ══ LABEL + PROMPT ══ */
+    const _cw = new THREE.Vector3(), _wp = new THREE.Vector3();
+    let labelTick = 0, allLoaded = false;
+
+    function updateLabel() {
+      // find billboard that camera is facing within range
+      const facing = getFacingBillboard();
+
+      // show artist/title only when facing an image AND image is visible (not dissolved)
+      const el = document.getElementById('label');
+      if (facing && facing.rec) {
+        document.getElementById('l-artist').textContent = facing.rec.artist.toUpperCase();
+        document.getElementById('l-title').textContent = facing.rec.title;
+        el.classList.add('show');
+        fPromptEl.classList.add('show');   // show [F] prompt
+      } else {
+        el.classList.remove('show');
+        fPromptEl.classList.remove('show');
+      }
+    }
+
+    /* ══ INPUT ══ */
+    const keys = {};
+    document.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'KeyF') dissolveNearest();
+    });
+    document.addEventListener('keyup', e => keys[e.code] = false);
+    let yaw = 0, pitch = 0;
+    document.addEventListener('mousemove', e => {
+      if (document.pointerLockElement !== renderer.domElement) return;
+      yaw -= e.movementX * 0.002;
+      pitch -= e.movementY * 0.002;
+      pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    });
+
+    /* ══ ANIMATE ══ */
+    const clock = new THREE.Clock();
+    const _q = new THREE.Quaternion();
+
+    (function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const elapsed = clock.elapsedTime;
+      const speed = (keys.ShiftLeft || keys.ShiftRight) ? 400 : 100;
+
+      const isMoving = !!(keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || keys.KeyE || keys.KeyQ);
+      const isSprinting = !!(keys.ShiftLeft || keys.ShiftRight);
+      updateMovementSound(isMoving, isSprinting);
+
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw; camera.rotation.x = pitch;
+      if (keys.KeyW || keys.ArrowUp) camera.translateZ(-speed * dt);
+      if (keys.KeyS || keys.ArrowDown) camera.translateZ(speed * dt);
+      if (keys.KeyA || keys.ArrowLeft) camera.translateX(-speed * dt);
+      if (keys.KeyD || keys.ArrowRight) camera.translateX(speed * dt);
+      if (keys.KeyE) camera.translateY(speed * dt);
+      if (keys.KeyQ) camera.translateY(-speed * dt);
+
+      camera.getWorldQuaternion(_q);
+      camera.getWorldPosition(_cw);
+
+      for (const bb of billboards) {
+        // float
+        const t = elapsed * bb.floatSpeed * 1000;
+        const off = Math.sin(t + bb.floatOffset) * bb.floatAmp;
+        const nx = bb.base.x + bb.floatAxis.x * off;
+        const ny = bb.base.y + bb.floatAxis.y * off;
+        const nz = bb.base.z + bb.floatAxis.z * off;
+        bb.pivot.position.set(nx, ny, nz);
+        bb.pivot.quaternion.copy(_q);
+
+        // dissolve fade
+        if (bb.dissolved) {
+          bb.dissolveAlpha = Math.max(0, bb.dissolveAlpha - 0.015);
+          bb.mat.opacity = bb.dissolveAlpha;
+          bb.glowMat.opacity = bb.dissolveAlpha * CFG.GLOW_OPACITY;
+          if (bb.dissolveAlpha <= 0) {
+            bb.mesh.visible = false;
+            bb.glowMesh.visible = false;
+          }
+        }
+
+        // update quote label screen position + distance scale
+        if (bb.qEl) {
+          _proj.set(nx, ny, nz).project(camera);
+          const behind = _proj.z > 1;
+          bb.qEl.style.display = behind ? 'none' : 'block';
+          if (!behind) {
+            const sx = (_proj.x * 0.5 + 0.5) * innerWidth;
+            const sy = (-_proj.y * 0.5 + 0.5) * innerHeight;
+            bb.qEl.style.left = sx + 'px';
+            bb.qEl.style.top = sy + 'px';
+            const dx = nx - _cw.x, dy = ny - _cw.y, dz = nz - _cw.z;
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            const scale = Math.max(0.05, 300 / Math.max(dist, 1));
+            bb.qEl.style.transform = `translate(-50%,-50%) scale(${scale})`;
+          }
+        }
+      }
+
+      if (++labelTick >= 20 && allLoaded) { labelTick = 0; updateLabel(); }
+      renderer.render(scene, camera);
+    }());
+
+    boot();
+  </script>
+</body>
+
+</html>
